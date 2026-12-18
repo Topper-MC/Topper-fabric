@@ -29,10 +29,13 @@ dependencies {
     modImplementation("net.fabricmc:fabric-loader:${property("deps.fabric_loader")}")
 
     fapi("fabric-lifecycle-events-v1", "fabric-networking-api-v1", "fabric-command-api-v2")
+    if (sc.current.parsed >= "26.4") {
+        fapi("fabric-permission-api-v1")
+    }
     modImplementation("me.lucko:fabric-permissions-api:${property("deps.permissions_api")}")
 
     modApi(include("eu.pb4:placeholder-api:${property("deps.text_placeholder_api")}")!!)
-    modApi(include("io.github.projectunified:faststats-fabric:${property("deps.faststats")}")!!)
+    modApi(include("io.github.projectunified:faststats-fabric:${property("deps.faststats")}+${stonecutter.current.version}")!!)
 
     implementation("io.github.miniplaceholders:miniplaceholders-api:${property("deps.mini_placeholders")}")
     modImplementation("net.kyori:adventure-platform-fabric:${property("deps.adventure_fabric")}")
@@ -72,7 +75,8 @@ tasks {
             "id" to moduleId,
             "name" to "${project.property("mod.name")} for ${project.property("mod.mc_title")}",
             "version" to project.property("mod.version"),
-            "minecraft" to project.property("mod.mc_dep")
+            "minecraft" to project.property("mod.mc_dep"),
+            "extra_depends" to if (sc.current.parsed >= "26.4") ",\n    \"fabric-permission-api-v1\": \"*\"" else ""
         )
 
         filesMatching("fabric.mod.json") { expand(props) }

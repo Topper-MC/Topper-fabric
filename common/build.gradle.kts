@@ -7,7 +7,7 @@ plugins {
     `java-library`
     id("net.fabricmc.fabric-loom")
     id("com.vanniktech.maven.publish") version "0.37.0"
-    id("me.modmuss50.mod-publish-plugin") version "1.1.0"
+    id("me.modmuss50.mod-publish-plugin") version "2.2.1"
 }
 
 group = rootProject.property("mod.group").toString()
@@ -76,9 +76,8 @@ dependencies {
         include(it.moduleVersion.id.toString())
     }
 
-    include(api("io.github.projectunified:faststats-core:${rootProject.property("deps.faststats-core")}")!!)
-    include(api("io.github.projectunified:faststats-gson:${rootProject.property("deps.faststats-core")}")!!)
-    include(api("io.github.projectunified:faststats-httpclient:${rootProject.property("deps.faststats-core")}")!!)
+    include(api("io.github.projectunified:faststats-core:${rootProject.property("deps.faststats")}")!!)
+    include(api("io.github.projectunified:faststats-config:${rootProject.property("deps.faststats")}")!!)
 }
 
 val moduleProjects = rootProject.subprojects.filter { it.path != project.path }

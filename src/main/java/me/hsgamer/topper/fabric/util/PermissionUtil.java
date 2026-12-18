@@ -2,7 +2,6 @@ package me.hsgamer.topper.fabric.util;
 
 import me.lucko.fabric.api.permissions.v0.Permissions;
 import net.fabricmc.loader.api.FabricLoader;
-import net.minecraft.commands.SharedSuggestionProvider;
 import net.minecraft.server.permissions.LevelBasedPermissionSet;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.server.MinecraftServer;
@@ -20,7 +19,7 @@ public interface PermissionUtil {
         return level == 0;
     }
 
-    static boolean hasPermission(SharedSuggestionProvider commandSource, String permission) {
+    static boolean hasPermission(CommandSourceStack commandSource, String permission) {
         if (!FabricLoader.getInstance().isModLoaded("fabric-permissions-api-v0")) return false;
         return Permissions.check(commandSource, permission);
     }

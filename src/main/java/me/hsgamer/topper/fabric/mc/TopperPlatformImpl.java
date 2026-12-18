@@ -2,16 +2,16 @@ package me.hsgamer.topper.fabric.mc;
 
 import com.mojang.brigadier.Command;
 import com.mojang.brigadier.CommandDispatcher;
+import com.mojang.brigadier.arguments.ArgumentType;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.context.CommandContext;
+import com.mojang.brigadier.suggestion.SuggestionProvider;
+import dev.faststats.FastStatsContext;
+import dev.faststats.data.Metric;
+import dev.faststats.fabric.FastStatsFabric;
 import eu.pb4.placeholders.api.ParserContext;
 import eu.pb4.placeholders.api.parsers.TagParser;
-import io.github.projectunified.faststats.core.Metric;
-import io.github.projectunified.faststats.core.Metrics;
-import io.github.projectunified.faststats.fabric.FabricPlatform;
-import io.github.projectunified.faststats.gson.GsonSerializer;
-import io.github.projectunified.faststats.httpclient.HttpClientSubmitter;
 import me.hsgamer.hscore.common.CollectionUtils;
 import me.hsgamer.topper.fabric.Permissions;
 import me.hsgamer.topper.fabric.TopperFabric;
@@ -24,11 +24,21 @@ import me.hsgamer.topper.fabric.util.PermissionUtil;
 import me.hsgamer.topper.fabric.util.ProfileUtil;
 import me.hsgamer.topper.template.topplayernumber.holder.NumberTopHolder;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
+//? if >= 26.4 {
+import net.fabricmc.fabric.api.permission.v1.PermissionContext;
+import net.fabricmc.fabric.api.permission.v1.PermissionPredicates;
+//? }
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.minecraft.commands.CommandBuildContext;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
+//? if >= 26.4 {
+import net.minecraft.commands.arguments.IntegerArgument;
+import net.minecraft.commands.arguments.StringArgument;
+import net.minecraft.commands.suggestions.SuggestionContext;
+import net.minecraft.commands.suggestions.SuggestionProviders;
+//? }
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
@@ -87,13 +97,11 @@ public class TopperPlatformImpl implements TopperPlatform {
         this.server = server;
         mod.getTopTemplate().enable();
 
-        Metrics metrics = Metrics.builder()
-                .platform(new FabricPlatform(server, TopperFabric.MOD_ID))
-                .serializer(new GsonSerializer())
-                .submitter(new HttpClientSubmitter("314aeec477ff85ca7e547c506bebf24b"))
-                .addMetric(Metric.number("holders", () -> mod.getTopTemplate().getTopManager().getHolderNames().size()))
+        FastStatsContext metrics = FastStatsFabric.builder(server, TopperFabric.MOD_ID)
+                .token("314aeec477ff85ca7e547c506bebf24b")
+                .metrics(factory -> factory.addMetric(Metric.number("holders", () -> mod.getTopTemplate().getTopManager().getHolderNames().size())).create())
                 .build();
-        metrics.start();
+        metrics.ready();
         disableRunnables.add(metrics::shutdown);
     }
 
@@ -117,23 +125,28 @@ public class TopperPlatformImpl implements TopperPlatform {
 
     private void registerCommand(CommandDispatcher<CommandSourceStack> commandDispatcher, CommandBuildContext commandRegistryAccess, Commands.CommandSelection registrationEnvironment) {
         commandDispatcher.register(Commands.literal("gettop")
-                .requires(source -> PermissionUtil.hasPermissionLevel(source, 2) || PermissionUtil.hasPermission(source, Permissions.GET_TOP_LINES))
+                //? if >= 26.4 {
+                .requires(PermissionPredicates.custom(context -> hasPermission(context, 2, Permissions.GET_TOP_LINES), false))
+                //? } else {
+                //.requires(source -> PermissionUtil.hasPermissionLevel(source, 2) || PermissionUtil.hasPermission(source, Permissions.GET_TOP_LINES))
+                //? }
                 .then(
-                        Commands.argument("holder", StringArgumentType.word()).suggests((context, builder) -> {
-                                    mod.getTopTemplate().getTopManager().getHolderNames().forEach(builder::suggest);
-                                    return builder.buildFuture();
-                                })
-                                .executes(context -> sendTopLines(StringArgumentType.getString(context, "holder"), 1, 10, context))
+                        Commands.argument("holder", wordArgument()).suggests(holderSuggestions())
+                                .executes(context -> sendTopLines(getString(context, "holder"), 1, 10, context))
                                 .then(
-                                        Commands.argument("i1", IntegerArgumentType.integer(1))
-                                                .executes(context -> sendTopLines(StringArgumentType.getString(context, "holder"), 1, IntegerArgumentType.getInteger(context, "i1"), context))
-                                                .then(Commands.argument("i2", IntegerArgumentType.integer(1))
-                                                        .executes(context -> sendTopLines(StringArgumentType.getString(context, "holder"), IntegerArgumentType.getInteger(context, "i1"), IntegerArgumentType.getInteger(context, "i2"), context))
+                                        Commands.argument("i1", minOneArgument())
+                                                .executes(context -> sendTopLines(getString(context, "holder"), 1, getInteger(context, "i1"), context))
+                                                .then(Commands.argument("i2", minOneArgument())
+                                                        .executes(context -> sendTopLines(getString(context, "holder"), getInteger(context, "i1"), getInteger(context, "i2"), context))
                                                 )
                                 )
                 ));
         commandDispatcher.register(Commands.literal("reloadtop")
-                .requires(source -> PermissionUtil.hasPermissionLevel(source, 4) || PermissionUtil.hasPermission(source, Permissions.RELOAD))
+                //? if >= 26.4 {
+                .requires(PermissionPredicates.custom(context -> hasPermission(context, 4, Permissions.RELOAD), false))
+                //? } else {
+                //.requires(source -> PermissionUtil.hasPermissionLevel(source, 4) || PermissionUtil.hasPermission(source, Permissions.RELOAD))
+                //? }
                 .executes(context -> {
                     mod.reloadTemplate();
                     sendMessage(context.getSource(), mod.getMessageConfig().getSuccess());
@@ -141,6 +154,59 @@ public class TopperPlatformImpl implements TopperPlatform {
                 })
         );
     }
+
+    private SuggestionProvider<CommandSourceStack> holderSuggestions() {
+        //? if >= 26.4 {
+        return SuggestionProviders.serverOnly((server, context, builder) ->
+                SuggestionContext.suggest(mod.getTopTemplate().getTopManager().getHolderNames(), builder));
+        //? } else {
+        //return (context, builder) -> {
+        //    mod.getTopTemplate().getTopManager().getHolderNames().forEach(builder::suggest);
+        //    return builder.buildFuture();
+        //};
+        //? }
+    }
+
+    //? if >= 26.4 {
+    private static ArgumentType<String> wordArgument() {
+        return StringArgument.word();
+    }
+
+    private static ArgumentType<Integer> minOneArgument() {
+        return IntegerArgument.integer(1);
+    }
+
+    private static String getString(CommandContext<CommandSourceStack> context, String name) {
+        return StringArgument.getString(context, name);
+    }
+
+    private static int getInteger(CommandContext<CommandSourceStack> context, String name) {
+        return IntegerArgument.getInteger(context, name);
+    }
+    //? } else {
+    //private static ArgumentType<String> wordArgument() {
+    //    return StringArgumentType.word();
+    //}
+    //
+    //private static ArgumentType<Integer> minOneArgument() {
+    //    return IntegerArgumentType.integer(1);
+    //}
+    //
+    //private static String getString(CommandContext<CommandSourceStack> context, String name) {
+    //    return StringArgumentType.getString(context, name);
+    //}
+    //
+    //private static int getInteger(CommandContext<CommandSourceStack> context, String name) {
+    //    return IntegerArgumentType.getInteger(context, name);
+    //}
+    //? }
+
+    //? if >= 26.4 {
+    private boolean hasPermission(PermissionContext context, int level, String permission) {
+        CommandSourceStack source = context.get(PermissionContext.COMMAND_SOURCE_STACK);
+        return PermissionUtil.hasPermissionLevel(source, level) || PermissionUtil.hasPermission(source, permission);
+    }
+    //? }
 
     private int sendTopLines(String holderName, int fromIndex, int toIndex, CommandContext<CommandSourceStack> context) {
         Optional<NumberTopHolder> optional = mod.getTopTemplate().getTopManager().getHolder(holderName);
