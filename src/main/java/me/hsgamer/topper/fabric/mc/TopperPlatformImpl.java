@@ -5,13 +5,11 @@ import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.context.CommandContext;
+import dev.faststats.FastStatsContext;
+import dev.faststats.data.Metric;
+import dev.faststats.fabric.FastStatsFabric;
 import eu.pb4.placeholders.api.ParserContext;
 import eu.pb4.placeholders.api.parsers.TagParser;
-import io.github.projectunified.faststats.core.Metric;
-import io.github.projectunified.faststats.core.Metrics;
-import io.github.projectunified.faststats.fabric.FabricPlatform;
-import io.github.projectunified.faststats.gson.GsonSerializer;
-import io.github.projectunified.faststats.httpclient.HttpClientSubmitter;
 import me.hsgamer.hscore.common.CollectionUtils;
 import me.hsgamer.topper.fabric.Permissions;
 import me.hsgamer.topper.fabric.TopperFabric;
@@ -87,13 +85,11 @@ public class TopperPlatformImpl implements TopperPlatform {
         this.server = server;
         mod.getTopTemplate().enable();
 
-        Metrics metrics = Metrics.builder()
-                .platform(new FabricPlatform(server, TopperFabric.MOD_ID))
-                .serializer(new GsonSerializer())
-                .submitter(new HttpClientSubmitter("314aeec477ff85ca7e547c506bebf24b"))
-                .addMetric(Metric.number("holders", () -> mod.getTopTemplate().getTopManager().getHolderNames().size()))
+        FastStatsContext metrics = FastStatsFabric.builder(server, TopperFabric.MOD_ID)
+                .token("314aeec477ff85ca7e547c506bebf24b")
+                .metrics(factory -> factory.addMetric(Metric.number("holders", () -> mod.getTopTemplate().getTopManager().getHolderNames().size())).create())
                 .build();
-        metrics.start();
+        metrics.ready();
         disableRunnables.add(metrics::shutdown);
     }
 

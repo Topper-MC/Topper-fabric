@@ -76,9 +76,8 @@ dependencies {
         include(it.moduleVersion.id.toString())
     }
 
-    include(api("io.github.projectunified:faststats-core:${rootProject.property("deps.faststats-core")}")!!)
-    include(api("io.github.projectunified:faststats-gson:${rootProject.property("deps.faststats-core")}")!!)
-    include(api("io.github.projectunified:faststats-httpclient:${rootProject.property("deps.faststats-core")}")!!)
+    include(api("io.github.projectunified:faststats-core:${rootProject.property("deps.faststats")}")!!)
+    include(api("io.github.projectunified:faststats-config:${rootProject.property("deps.faststats")}")!!)
 }
 
 val moduleProjects = rootProject.subprojects.filter { it.path != project.path }
