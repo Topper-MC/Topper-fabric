@@ -1,2 +1,2 @@
-* Publish a single file for all versions
-* Update core to 4.21.0
+* Add 26.4(.1) support
+* Update dependencies
