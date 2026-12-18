@@ -47,9 +47,9 @@ loom {
     }
 
     runConfigs.all {
-        ideConfigGenerated(true)
-        vmArgs("-Dmixin.debug.export=true")
-        runDir = "../../run"
+        generateRunConfig.set(true)
+        jvmArguments.add("-Dmixin.debug.export=true")
+        runDirectory.set(file("../../run"))
     }
 }
 

@@ -25,7 +25,7 @@ repositories {
     maven("https://maven.nucleoid.xyz/") { name = "Nucleoid" }
 }
 
-val transitiveInclude: Configuration by configurations.creating
+val transitiveInclude = configurations.create("transitiveInclude")
 
 fun DependencyHandler.transitiveApi(
     notation: Any,
